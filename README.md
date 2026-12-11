@@ -11,13 +11,13 @@ Conversation Awareness and more, in an iOS-style page on a 2012 iPod nano.
 ![iPod nano 7G](https://img.shields.io/badge/iPod%20nano-7th%20gen%20%C2%B7%20fw%201.1.2-lightgrey)
 ![status experimental](https://img.shields.io/badge/status-experimental-orange)
 
-It is an app for [NanoApps](https://github.com/nfzerox/NanoApps), plus a few resident modules that speak Apple's
-AirPods control protocol (AAP) over the nano's own Bluetooth. Nothing runs on the AirPods and nothing is needed
+It is an app for [NanoApps](https://github.com/nfzerox/NanoApps), plus a NanoApps resident extension that speaks
+Apple's AirPods control protocol (AAP) over the nano's own Bluetooth. Nothing runs on the AirPods and nothing is needed
 from an iPhone.
 
-> **Experimental.** This patches the nano's Bluetooth handling at run time and replaces NanoApps' resident. It has
-> been tested on one iPod nano and one pair of AirPods, and during development it crashed the nano more than once
-> before the design settled. Read [Install](#install) before you start. This project is not affiliated with Apple.
+> **Experimental.** This patches the nano's Bluetooth handling at run time, from code that runs with the
+> privileges of NanoApps' resident. It has been tested on one iPod nano and one pair of AirPods, and during
+> development it crashed the nano more than once before the design settled. Read [Install](#install) before you start. This project is not affiliated with Apple.
 
 ## What it does
 
@@ -48,7 +48,7 @@ These are renders of the real page code with mock data (`tools/ui_preview`), not
 
 | | |
 |---|---|
-| iPod | iPod nano 7th generation, firmware 1.1.2, running [NanoApps](https://github.com/nfzerox/NanoApps) |
+| iPod | iPod nano 7th generation, firmware 1.1.2, running a [NanoApps](https://github.com/nfzerox/NanoApps) with resident extensions |
 | Computer for the install | macOS (tested) or Linux (whatever NanoApps' own installer supports) |
 | AirPods, **tested** | AirPods Pro 2 (USB-C), AirPods Pro 3 (A3064) |
 | AirPods, supported on paper | AirPods 1, 2, 3, 4 (and 4 with ANC), Pro, Pro 2, Max, Max (USB-C) |
@@ -62,42 +62,47 @@ say how it went.
 
 You need an iPod nano 7G that already runs NanoApps (follow
 [its README](https://github.com/nfzerox/NanoApps#download-and-install-nanoapps) first), and AirPods paired with the
-nano in its Bluetooth settings.
+nano in its Bluetooth settings. The NanoApps on the iPod, and the checkout `install.sh` builds against, must be
+one that loads **resident extensions** (it has `sdk/hb_extension.h`): the Bluetooth side of this project is one.
+Older NanoApps releases do not, and `install.sh` refuses a checkout without them.
 
 ```sh
 git clone https://github.com/danfragoso/n7airpods.git
 cd n7airpods
 ./install.sh --build-only     # optional first run: builds everything, writes nothing to the iPod
-./install.sh                  # builds, then installs the resident (the iPod restarts), then the app
+./install.sh                  # builds, then installs the extension (the iPod restarts), then the app
 ```
 
-`install.sh` downloads NanoApps at the exact commit this project was made against (NanoApps 1.1.4), applies
-[a small patch](integration/nanoapps-aap.patch), adds the resident modules and the app, and builds with NanoApps'
-own `./start`. The first run is slow: NanoApps installs missing build tools and compiles LVGL from scratch.
-Keep the iPod connected by USB until it says **Done**, then unplug it.
+`install.sh` gets NanoApps (or uses the checkout you give it with `--nanoapps DIR`), applies
+[a small app-side patch](integration/hb_lv_backbuf.patch), adds the app, and builds it with NanoApps' own `./start`.
+It builds the AirPods extension (`extension/`) against the same checkout. The first run is slow: NanoApps installs
+missing build tools and compiles LVGL from scratch. Keep the iPod connected by USB until it says **Done**, then
+unplug it.
 
-What it changes on the iPod: it replaces NanoApps' **resident** (the program NanoApps keeps loaded) with a patched
-one, and adds `Apps/AirPods.nanoapp`. NanoApps keeps a backup of what it replaces in
-`.nanoapps/build/install-backups`.
+What it changes on the iPod: it adds `Library/Extensions/airpods.hbapp` (NanoApps' resident loads it at every
+boot) and `Apps/AirPods.nanoapp`. NanoApps' own resident is not changed.
 
 Options: `--nanoapps DIR` (use another NanoApps checkout), `--no-apple-art` (leave out Apple's pictures, see
 [docs/ASSETS.md](docs/ASSETS.md)), `--yes` (do not ask before writing to the iPod).
 
+Coming from 0.1.x: those versions replaced NanoApps' resident with a patched one. Installing a NanoApps with
+resident extensions puts its own resident back; then run `./install.sh`. Delete an old `.nanoapps` folder first:
+it is pinned to NanoApps 1.1.4 and carries the old patch.
+
 ### Prebuilt files
 
-Each [release](../../releases) has `n7airpods-<version>-prebuilt.zip` with `Apps/AirPods.nanoapp` and
-`Library/resident.hbapp` (the same layout as NanoApps' own disk ZIP) and a `SHA256SUMS` file. They are built from the
-tagged source by the same recipe as `install.sh`. **`install.sh` is the tested way to install.** Copying the two
-files onto the iPod by hand follows how NanoApps documents adding apps, but I have not tried replacing the
-resident that way: NanoApps' installer replaces it, restarts the iPod and checks the version, and a plain file copy
-may not take effect.
+Releases up to 0.1.1 have `n7airpods-<version>-prebuilt.zip` with `Apps/AirPods.nanoapp` and a patched
+`Library/resident.hbapp`, for the NanoApps they were made against. This version has no resident to ship: its files
+are `Apps/AirPods.nanoapp` and `Library/Extensions/airpods.hbapp`, the latter in the checked slot format NanoApps'
+resident loads. **`install.sh` is the tested way to install.**
 
 ### Updating and removing
 
 - **Update**: `git pull`, then `./install.sh` again.
+- **Remove the extension**: `./install.sh --remove` (NanoApps removes `/Library/Extensions/airpods.hbapp` and
+  restarts the iPod). The AirPods app then shows **Update Needed** until you install it again.
 - **Remove the app**: delete `Apps/AirPods.nanoapp` from the iPod's disk.
-- **Put NanoApps' own resident back**: `./install.sh --restore-stock` (the same installer path, from an unpatched
-  checkout). The AirPods app then shows "Resident update needed" until you install it again.
+- NanoApps can also skip every extension for a while: see its README for `/Library/Extensions/disabled`.
 
 ## Using it
 
@@ -106,7 +111,8 @@ may not take effect.
 3. After a moment the page appears. Tap a noise-control mode; flip a switch; scroll down for About.
 
 If the AirPods are not connected the page says **Connect Your AirPods**. If the link is up but the control channel
-is not, it says **Connecting...** and offers **Try Again**.
+is not, it says **Connecting...** and offers **Try Again**. If the AirPods extension is not running it says
+**Update Needed**.
 
 Plugging the nano into a computer switches its Bluetooth off (it enters disk mode), so the AirPods disconnect.
 Unplug, and they reconnect.
@@ -116,15 +122,15 @@ Unplug, and they reconnect.
 | What you see | What to do |
 |---|---|
 | "Connect Your AirPods" although they are connected | The page needs the normal audio link first. Check Bluetooth settings, put the AirPods in and reconnect, then tap **Try Again**. |
-| "Connecting..." does not go away | Tap **Try Again**. After three failed attempts the resident waits until the link changes or you retry. Taking the AirPods out and in again, or reconnecting, restarts it. |
-| "Resident update needed" | The app is installed but the resident is not the patched one. Run `./install.sh` again. |
+| "Connecting..." does not go away | Tap **Try Again**. After three failed attempts the extension waits until the link changes or you retry. Taking the AirPods out and in again, or reconnecting, restarts it. |
+| "Update Needed" | The app is installed but the AirPods extension is not running: the NanoApps on the iPod has no resident extensions, the extension is not installed, or it is from another version. Run `./install.sh` again. If it still shows, NanoApps may have skipped extensions after a failed start (`/Library/Extensions/starting` on the iPod, see NanoApps' README). |
 | A switch snaps back with "Could not reach the AirPods" | The change could not be sent. Wait for the connection and try again. |
 | The switches do not reflect a change you made on your iPhone | The AirPods only announce their settings when they connect; nothing tells the nano about later changes. Reconnect to refresh. |
 | Case battery is dimmed or shows "-" | The case only advertises while its lid is open or it is charging; the page keeps the last level it saw. |
 | `install.sh`: "no iPod found" | Connect the iPod, wake it, and use a direct USB port. For "Input/output error" see NanoApps' README (`./start fsck`). |
 | Something else | Read the device's log: in `.nanoapps`, run `./start trace 200`. The Bluetooth flight recorder is read with `python3 tools/btlog.py` (see [tools/README.md](tools/README.md)). Open an issue with what you see. |
 
-For debugging, the resident looks for two optional marker files at the path `/Apps/Data/` on the iPod:
+For debugging, the extension looks for two optional marker files at the path `/Apps/Data/` on the iPod:
 `btlog.off` turns the Bluetooth flight recorder off, and `did.on` turns on a Device-ID experiment that is off by
 default ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#safety-rules-the-code-follows)). I have not exercised either
 switch on a device.
@@ -132,7 +138,8 @@ switch on a device.
 ## Build, test, hack
 
 ```sh
-./install.sh --build-only          # patched NanoApps checkout in .nanoapps, app + resident built
+./install.sh --build-only          # NanoApps checkout in .nanoapps, app + extension built
+make -C extension NANOAPPS=DIR     # the extension alone, against any NanoApps checkout with extensions
 tools/run_host_tests.sh            # AES and BLE parser unit tests, no iPod needed
 tools/ui_preview/                  # render the page on the desktop (see tools/README.md)
 ```
@@ -140,7 +147,8 @@ tools/ui_preview/                  # render the page on the desktop (see tools/R
 | Folder | |
 |---|---|
 | `app/aap_ctl/` | the app: the page (`aap_ui.c`), the model table, generated icons, fonts and pictures |
-| `integration/` | the resident modules and the NanoApps patch ([README](integration/README.md)) |
+| `extension/` | the AirPods resident extension: the Bluetooth side ([README](extension/README.md)) |
+| `integration/` | the app-side NanoApps patch ([README](integration/README.md)) |
 | `docs/` | [how it works](docs/ARCHITECTURE.md), [the AAP protocol notes](docs/PROTOCOL.md), [artwork](docs/ASSETS.md), and the [research log](docs/research/README.md) |
 | `tools/` | tests, the desktop preview, asset generators, the flight-recorder reader |
 | `research/` | the reverse-engineering phase: firmware scripts and early probes. Historical, and some of it crashed the iPod |
