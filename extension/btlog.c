@@ -56,8 +56,6 @@ static uint32_t s_leadv_seen[64];
 #define BTL_VERSION      2u
 #define BTL_REC_BYTES    48u
 #define BTL_HDR_BYTES    32u
-#define BTL_HEAP_LO      0x08d00000u   /* a stale slot left by an earlier boot lives in here  */
-#define BTL_HEAP_HI      0x09600000u
 #define BTL_CNT_SLOTS    1024u         /* per-call-site flood counters                        */
 
 typedef struct {
@@ -317,7 +315,7 @@ int btlog_install(void)
     /* The slot must hold the stock method, or a wrapper a previous boot left behind in DRAM
      * (a Thumb pointer into the OS heap). Anything else is not the layout this was built for. */
     uint32_t cur = *(volatile uint32_t *)BTL_SLOT_ADDR;
-    int stale = (cur & 1u) && cur >= BTL_HEAP_LO && cur < BTL_HEAP_HI;
+    int stale = btl_slot_stale(cur);
     if (cur != BTL_SLOT_STOCK && !stale) return 2;
 
     uint32_t bytes = 128u * 1024u;

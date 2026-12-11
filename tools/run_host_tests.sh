@@ -19,4 +19,8 @@ cc -O1 -Wall -I tools/host_shim -I extension \
    -o "$T/le" tools/test_aap_le.c tools/host_shim/test_enc.c extension/aap_le.c extension/aes128.c
 "$T/le"
 
+echo "== flight recorder: which vtable slot values count as a previous boot's recorder"
+cc -O1 -Wall -Wextra -I extension -o "$T/slot" tools/test_btlog_slot.c
+"$T/slot"
+
 echo "all host tests passed"
