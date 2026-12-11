@@ -11,8 +11,9 @@
 #   2. applies integration/hb_lv_backbuf.patch (an app-side rendering option) and adds the app (app/aap_ctl)
 #      to that checkout
 #   3. builds the app with NanoApps' own ./start (which installs missing compilers and tools itself, the
-#      first run takes a few minutes) and the AirPods extension (extension/) against the same checkout
-#   4. installs the extension to /Library/Extensions/airpods.hbapp (the iPod restarts), then the app
+#      first run takes a few minutes), and the AirPods extension (extension/) with ./start extension build
+#   4. installs the extension to /Library/Extensions/airpods.hbapp with ./start extension install (the iPod
+#      restarts), then the app
 #
 # Options:
 #   --nanoapps DIR   use DIR for the NanoApps checkout (default: ./.nanoapps, cloned if missing)
@@ -34,7 +35,7 @@ note() { printf '    %s\n' "$*"; }
 die()  { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required but not installed"; }
 
-usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -78,6 +79,12 @@ checkout() {   # checkout DIR
        Update the checkout (git -C $dir pull), or point --nanoapps at one that has sdk/hb_extension.h.
        A .nanoapps made by an older version of this installer carries its patch: delete it and run again."
     fi
+    # The extension is built, installed and removed with NanoApps' own `./start extension` command (which
+    # also builds EXTENSION := 1 images); ask the checkout's start for it rather than guess from its files.
+    if ! (cd "$dir" && ./start extension --help >/dev/null 2>&1); then
+        die "$dir has sdk/hb_extension.h but its ./start has no 'extension' command.
+       Update the checkout (git -C $dir pull) to a NanoApps that can build and install extensions."
+    fi
 }
 
 patch_file="$HERE/integration/hb_lv_backbuf.patch"
@@ -108,8 +115,6 @@ overlay() {    # overlay DIR: the app-side patch + the app
     note "copied the app (apps/aap_ctl)"
 }
 
-# NanoApps' command that installs and removes resident extensions on the iPod.
-has_extension_cmd() { grep -q 'start extension' "$1/start"; }
 
 confirm() {    # confirm "what is about to happen"
     [ "$ASSUME_YES" = 1 ] && return 0
@@ -121,7 +126,6 @@ confirm() {    # confirm "what is about to happen"
 # --- remove ------------------------------------------------------------------------------------------------
 if [ "$REMOVE" = 1 ]; then
     checkout "$WORK"
-    has_extension_cmd "$WORK" || die "$WORK/start cannot remove extensions; update the NanoApps checkout"
     confirm "This removes /Library/Extensions/airpods.hbapp from the connected iPod nano and restarts it.
 The AirPods app then shows 'Update Needed'; delete Apps/AirPods.nanoapp from the iPod's disk to remove it too."
     say "Removing the AirPods extension"
@@ -139,7 +143,7 @@ overlay "$WORK"
 say "Building the app"
 (cd "$WORK" && ./start build aap_ctl)
 say "Building the extension"
-make -s -C "$HERE/extension" NANOAPPS="$WORK" PYTHON=python3
+(cd "$WORK" && ./start extension build "$HERE/extension")
 
 app_bin="$WORK/apps/aap_ctl/build/aap_ctl.hbapp"
 ext_bin="$HERE/extension/build/Extensions/airpods.hbapp"
@@ -155,8 +159,6 @@ if [ "$BUILD_ONLY" = 1 ]; then
 fi
 
 # --- install ----------------------------------------------------------------------------------------------
-has_extension_cmd "$WORK" || die "$WORK/start cannot install extensions (no 'start extension' command).
-       Update the NanoApps checkout; the files above are built and nothing was written to the iPod."
 confirm "This writes to the connected iPod nano 7G: it installs the AirPods extension to /Library/Extensions,
 installs the AirPods app, and restarts the iPod (up to twice). NanoApps' own resident is not changed.
 Keep the iPod connected until both steps are done."

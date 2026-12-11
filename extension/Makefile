@@ -4,7 +4,8 @@
 #
 #     make NANOAPPS=/path/to/NanoApps
 #
-# builds build/airpods.hbapp and the install-ready slot build/Extensions/airpods.hbapp.
+# builds build/airpods.hbapp and the install-ready slot build/Extensions/airpods.hbapp;
+# `./start extension build|install /path/to/this/folder` in the checkout does the same.
 NANOAPPS ?= ../.nanoapps
 NANOAPPS := $(abspath $(NANOAPPS))
 ifneq ($(words $(NANOAPPS)),1)
@@ -14,13 +15,13 @@ ifeq ($(wildcard $(NANOAPPS)/sdk/hb_extension.h),)
   $(error $(NANOAPPS) has no sdk/hb_extension.h: build against a NanoApps with resident extensions (NANOAPPS=...))
 endif
 
-APP_NAME := airpods
-SRCS     := airpods.c aap_transport.c aap_le.c aes128.c btlog.c did_spoof.c
-RELOC    := 1
+APP_NAME  := airpods
+SRCS      := airpods.c aap_transport.c aap_le.c aes128.c btlog.c did_spoof.c
+EXTENSION := 1
 
-# Only the SDK parts the modules call: the trace ring, uptime, file checks, the OS
-# heap, the stock-bytes function patcher (and the cache maintenance it needs, in
-# hb_reloc.c), and the freestanding memory functions.
+# Only the SDK parts the modules call: the shared-block pointer, the trace ring,
+# uptime, file checks, the OS heap, the stock-bytes function patcher (and the cache
+# maintenance it needs, in hb_reloc.c), and the freestanding memory functions.
 SDK_SRCS_ONLY := $(addprefix $(NANOAPPS)/sdk/,hb_shared.c hb_trace.c hb_time.c hb_fs.c \
                  hb_heap.c hb_silver_uitask.c hb_reloc.c hb_blob_mem.c)
 
@@ -31,7 +32,7 @@ SDK_SRCS_ONLY := $(addprefix $(NANOAPPS)/sdk/,hb_shared.c hb_trace.c hb_time.c h
 # differs, the outputs are deleted here, while the makefile is read and before make
 # looks at any file, so the rebuild does not depend on file times.
 NANOAPPS_ID := $(NANOAPPS) $(shell git -C $(NANOAPPS) rev-parse HEAD 2>/dev/null) \
-               $(shell cat $(sort $(wildcard $(NANOAPPS)/sdk/*.h)) $(SDK_SRCS_ONLY) \
+               $(shell cat $(sort $(wildcard $(NANOAPPS)/sdk/*.h)) $(NANOAPPS)/sdk/hb_app.mk $(SDK_SRCS_ONLY) \
                  $(NANOAPPS)/tools/mkrelocapp.py $(NANOAPPS)/tools/wrap_resident_slot.py | cksum)
 ifneq ($(strip $(shell cat build/nanoapps.id 2>/dev/null)),$(strip $(NANOAPPS_ID)))
   $(shell rm -f build/$(APP_NAME).reloc.elf build/$(APP_NAME).hbapp build/Extensions/$(APP_NAME).hbapp; \
@@ -39,11 +40,3 @@ ifneq ($(strip $(shell cat build/nanoapps.id 2>/dev/null)),$(strip $(NANOAPPS_ID
 endif
 
 include $(NANOAPPS)/sdk/hb_app.mk
-
-# The loader reads extensions in the resident slot format (HRL1 image, version
-# words, checksum).
-SLOT := $(BUILD)/Extensions/$(APP_NAME).hbapp
-all: $(SLOT)
-$(SLOT): $(BUILD)/$(APP_NAME).hbapp $(NANOAPPS)/tools/wrap_resident_slot.py
-	@mkdir -p $(dir $@)
-	$(PYTHON) $(NANOAPPS)/tools/wrap_resident_slot.py $< $@

@@ -21,8 +21,7 @@ git apply /path/to/n7airpods/integration/hb_lv_backbuf.patch
 cp -R /path/to/n7airpods/app/aap_ctl apps/aap_ctl
 cp /path/to/n7airpods/extension/hb_aap_shared.h apps/aap_ctl/
 ./start build aap_ctl
-make -C /path/to/n7airpods/extension NANOAPPS="$PWD"
-./start extension install /path/to/n7airpods/extension/build/Extensions/airpods.hbapp   # the iPod restarts
+./start extension install /path/to/n7airpods/extension    # builds it, installs it; the iPod restarts
 ./start install aap_ctl
 ```
 
