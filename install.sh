@@ -63,6 +63,10 @@ esac
 # --- a NanoApps checkout with resident extensions --------------------------------------------------------
 checkout() {   # checkout DIR
     local dir="$1"
+    case "$dir" in
+        *[[:space:]]*) die "the NanoApps checkout path '$dir' contains a space.
+       NanoApps' makefiles cannot build from such a path: use --nanoapps with a path that has no spaces." ;;
+    esac
     if [ ! -e "$dir" ]; then
         say "Cloning NanoApps into $dir"
         git clone --quiet "$NANOAPPS_REPO" "$dir"
