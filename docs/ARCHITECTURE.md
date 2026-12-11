@@ -1,7 +1,8 @@
 # How it works
 
-n7airpods adds two things to a NanoApps iPod nano: an **app** (the page you see) and a set of **resident
-modules** (the Bluetooth work). They share one small, versioned block of memory. The reasons for this split are
+n7airpods adds two things to a NanoApps iPod nano: an **app** (the page you see) and a **resident extension**
+(the Bluetooth work), which NanoApps' resident loads from `/Library/Extensions/airpods.hbapp` once per boot and
+runs in its own context. They share one small, versioned block of memory. The reasons for this split are
 the most important thing to understand about the project, because the obvious design (the app talks Bluetooth
 itself) crashed the device.
 
@@ -12,14 +13,14 @@ itself) crashed the device.
                          nano firmware Bluetooth stack (Open Interface BLUEmagic + Apple C++ layer)
                                                       ▲  a few verified hooks
  ┌────────────────────────────────────────────────────┴───────────────────────────────┐
- │ NanoApps resident (always loaded)             integration/                           │
+ │ AirPods extension, in the NanoApps resident   extension/                             │
  │   aap_transport.c  owns the AAP channel (L2CAP PSM 0x1001), decodes notifications    │
  │   aap_le.c         BLE advertisement listener and scan control (case battery, lid)   │
  │   aes128.c         decrypts the advertisements' exact battery levels                  │
  │   btlog.c          flight recorder for the stack's own log (observation only)        │
  │   did_spoof.c      Device-ID record experiment (off by default)                      │
  └──────────────────────────────────┬─────────────────────────────────────────────────┘
-                 hb_aap_state_t: shared memory, magic + ABI + size checked
+       hb_aap_state_t: found with hb_extension_find('AAP2'), magic + ABI + size checked
  ┌──────────────────────────────────┴─────────────────────────────────────────────────┐
  │ aap_ctl app (LVGL)                            app/aap_ctl/                           │
  │   aap_ui.c      the page, the caches, the animations                                 │
@@ -35,11 +36,13 @@ and NanoApps unloads an app's image (and its heap) when the app closes. Opening 
 success and then killed the device, twice. The same call made from the resident's dispatch hook works and keeps
 working. So:
 
-- The resident opens, keeps and decodes the channel. Its state lives in its own `.bss`.
+- The resident, through the extension, opens, keeps and decodes the channel. Its state lives in the extension's
+  own `.bss`, which stays loaded for the rest of the boot.
 - The app **only reads** `hb_aap_state_t` and **records intent** in it: the mode it wants (`req_mode`), a setting
   to change (`req_ctl`), "try to connect" (`want_open`). A tap never touches Bluetooth.
-- The resident acts on those on its next poll. While the app is in the foreground the app's frame callback drives
-  the poll (the home screen's dispatch is quiet then); otherwise the resident's own dispatch hook does.
+- The extension acts on those on its next poll. While the app is in the foreground the app's frame callback drives
+  the poll through `hb_aap_state_t.poll` (the home screen's dispatch is quiet then); otherwise the resident calls
+  the extension's `poll` from its dispatch hook.
 
 ## Opening the channel
 
@@ -72,7 +75,8 @@ device while connected is not seen until the next connect.
 
 These come from the failures that preceded this design (the history is in [research/](research/)):
 
-1. Never write outside memory you own; state is published through `hb_shared` behind a magic guard.
+1. Never write outside memory you own; the extension's entry hands its state to the resident, and the app finds it
+   with `hb_extension_find` and checks its magic, ABI and size before reading it.
 2. Patches are applied only after the surrounding stock bytes match, and otherwise leave everything alone
    (`btlog.c` is a single aligned store into a vtable data slot).
 3. Control frames are exactly 11 bytes; an extra byte desynchronises the next frame.
@@ -89,17 +93,21 @@ so it is **off** unless `/Apps/Data/did.on` exists.
 
 ## Changes to NanoApps
 
-`integration/nanoapps-aap.patch` (against the commit pinned in `install.sh`) makes five small changes:
+The Bluetooth side needs no change to NanoApps: it is a resident extension (`sdk/hb_extension.h` in NanoApps).
+`extension/airpods.c` is its entry. The resident calls it once per boot, in its first Home dispatch and after its
+own firmware fixes; it sets up the transport state, installs the flight recorder and the Device-ID hook, and returns
+a descriptor with the id `'AAP2'`, a `poll` the resident calls on every Home dispatch after its own Bluetooth upkeep,
+and the state the app finds with `hb_extension_find`. The extension links the few SDK files it uses itself
+(`extension/Makefile`).
 
-- `sdk/hb_shared.h`: two fields appended to the resident/app shared block (`aap_magic`, `aap_state`). The block's
-  version is unchanged, so other apps ignore them.
-- `system/silver_resident/silver_resident.c` and `Makefile`: call `hb_aap_init()` at start and `hb_aap_poll()`
-  from the dispatch hook; build the new modules; install the flight recorder and the Device-ID hook once per boot.
-- `system/silver_resident/compat_fixes.h`: declarations for the new modules.
+NanoApps has no hook chaining: an extension may only patch firmware functions the resident left stock. The six
+places the extension hooks are listed in [extension/README.md](../extension/README.md#what-it-changes-in-firmware);
+NanoApps' resident patches none of them.
+
+The app needs one change, kept as `integration/hb_lv_backbuf.patch`:
+
 - `sdk/hb_lv_surface.c`: an opt-in (`HB_LV_BACKBUF`) cached back buffer and a fast RGB565 presenter, described
   below. Other apps do not enable it and draw as before (the patch also reads a timer around the first refresh).
-
-The new files are in `integration/` (`*.c`, `aes128.h`, `hb_aap_shared.h`), and `install.sh` copies them in.
 
 ## Making the page fast
 

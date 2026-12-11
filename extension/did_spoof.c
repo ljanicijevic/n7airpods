@@ -32,7 +32,7 @@
 #include "hb_sdk.h"
 #include "hb_heap.h"
 #include "hb_silver_uitask.h"
-#include "compat_fixes.h"
+#include "airpods.h"
 #include <string.h>
 
 #define DI_FN         0x080f34c0u

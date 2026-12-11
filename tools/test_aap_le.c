@@ -1,13 +1,13 @@
-/* Host test for integration/aap_le.c using real captured advertisements (fixture generated from a
+/* Host test for extension/aap_le.c using real captured advertisements (fixture generated from a
  * device ring dump) and a synthetic encrypted advertisement for the exact-level path.
- * cc -I tools/host_shim -I integration -I <NanoApps>/system/silver_resident -I <NanoApps>/sdk \
- *    -o /tmp/test_aap_le tools/test_aap_le.c integration/aap_le.c integration/aes128.c */
+ * cc -I tools/host_shim -I extension -DREAL_ADVERTS_INC='"tools/fixtures/real_adverts.inc"' \
+ *    -o /tmp/test_aap_le tools/test_aap_le.c tools/host_shim/test_enc.c extension/aap_le.c extension/aes128.c */
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include "hb_sdk.h"
 #include "hb_aap_shared.h"
-#include "compat_fixes.h"
+#include "airpods.h"
 
 static uint32_t g_now = 5000;
 uint32_t hb_time_uptime_ms(void) { return g_now; }

@@ -21,7 +21,7 @@ it is not offered for reuse.
 
 | Component | License | How it is used |
 |---|---|---|
-| [NanoApps](https://github.com/nfzerox/NanoApps) (nfzerox, Merquice, Raphmatt, Nikita Shimkus) | MIT | The platform this runs on. Not copied into this repository. `integration/nanoapps-aap.patch` is a patch against it and keeps its license, see its `LICENSE`. |
+| [NanoApps](https://github.com/nfzerox/NanoApps) (nfzerox, Merquice, Raphmatt, Nikita Shimkus) | MIT | The platform this runs on. Not copied into this repository. `integration/hb_lv_backbuf.patch` is a patch against it and keeps its license, see its `LICENSE`. |
 | [LVGL](https://github.com/lvgl/lvgl) (c) 2025 LVGL Kft | MIT | The UI toolkit NanoApps links. `app/aap_ctl/aap_snap.c` is adapted from LVGL's `lv_snapshot.c`. |
 | [Inter](https://github.com/rsms/inter) (c) 2016 The Inter Project Authors | SIL Open Font License 1.1 | `app/aap_ctl/aap_font_*.c` are subsets of Inter converted to LVGL bitmap fonts. The license is in [docs/fonts/Inter-OFL.txt](docs/fonts/Inter-OFL.txt). |
 | [LibrePods](https://github.com/kavishdevar/librepods) (kavishdevar) | GPL-3.0 | **No code is used.** Its documentation of the AirPods protocol and its model ids were read to learn the protocol; see [docs/PROTOCOL.md](docs/PROTOCOL.md). |

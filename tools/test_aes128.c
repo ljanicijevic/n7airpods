@@ -1,5 +1,5 @@
-/* Host test for integration/aes128.c: FIPS-197 appendix C.1 plus an encrypt-side cross-check.
- * cc -O1 -I integration -o /tmp/test_aes128 tools/test_aes128.c integration/aes128.c && /tmp/test_aes128 */
+/* Host test for extension/aes128.c: FIPS-197 appendix C.1 plus an encrypt-side cross-check.
+ * cc -O1 -I extension -o /tmp/test_aes128 tools/test_aes128.c extension/aes128.c && /tmp/test_aes128 */
 #include <stdio.h>
 #include <string.h>
 #include "aes128.h"

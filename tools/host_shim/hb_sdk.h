@@ -1,4 +1,4 @@
-/* Host-test shim for integration/aap_le.c: just the bits it needs from the device SDK. */
+/* Host-test shim for extension/aap_le.c: just the bits it needs from the device SDK. */
 #ifndef HB_SDK_SHIM_H
 #define HB_SDK_SHIM_H
 #include <stdint.h>

@@ -504,7 +504,7 @@ void aap_ui_build(lv_obj_t *scr, int w, int h, const aap_ui_ops_t *ops)
 
 /* ------------------------------------------------------------------ state -> view ---- */
 typedef struct {
-    uint8_t state;                      /* 0 no link (empty), 1 connecting, 2 connected */
+    uint8_t state;                      /* 0 no link (empty), 1 connecting, 2 connected, 3 no extension */
     uint16_t feat;
     char name[32], model_name[32], model_no[16], serial[16], fw[24];
     int8_t lv[3];                       /* left, right, case: -1 unknown else percent */
@@ -532,7 +532,7 @@ static void compute(const hb_aap_state_t *t, uint32_t now, view_t *v)
 {
     memset(v, 0, sizeof *v);
     v->lv[0] = v->lv[1] = v->lv[2] = -1;
-    if (!t) { copy(v->name, sizeof v->name, "AirPods"); v->feat = AF_CASE; return; }
+    if (!t) { copy(v->name, sizeof v->name, "AirPods"); v->feat = AF_CASE; v->state = 3; return; }
 
     int connected = t->cid && t->rx_count;
     v->state = connected ? 2 : ((t->cid || t->link_avdtp) ? 1 : 0);
@@ -593,11 +593,13 @@ static void apply(const view_t *v)
     set_hidden(U.page, v->state != 2);
     set_hidden(U.empty, v->state == 2);
     if (v->state != 2) {
-        int connecting = v->state == 1;
-        set_text(U.e_title, connecting ? "Connecting..." : "Connect Your\nAirPods");
-        set_yy(U.e_body, connecting ? 196 : 222);
-        set_text(U.e_body, connecting ? "Setting up the link to your AirPods."
+        int connecting = v->state == 1, missing = v->state == 3;
+        set_text(U.e_title, missing ? "Update Needed" : connecting ? "Connecting..." : "Connect Your\nAirPods");
+        set_yy(U.e_body, missing || connecting ? 196 : 222);
+        set_text(U.e_body, missing ? "Update NanoApps to a version with resident extensions, then install the AirPods extension."
+                          : connecting ? "Setting up the link to your AirPods."
                           : "Pair or connect your AirPods in Settings > Bluetooth. Their battery and controls appear here.");
+        set_hidden(U.e_btn, missing);                                     /* nothing to retry without the extension */
         const aap_art_t *ea = aap_art_get(v->art ? v->art : 6);          /* unknown model: a generic pair of the current design */
         for (int k = 0; k < 3; k++) {
             set_hidden(U.e_dim[k], 0);

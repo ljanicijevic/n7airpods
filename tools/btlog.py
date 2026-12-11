@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """btlog.py — read the iPod nano's Bluetooth flight recorder over USB and print it as a log.
 
-The resident (integration/btlog.c) taps the firmware's BT logger method and keeps every call in a
+The AirPods extension (extension/btlog.c) taps the firmware's BT logger method and keeps every call in a
 ring in DRAM. This reads that ring with `start peek` — no reboot, no disk mode, works from the
 normal home screen — and resolves each record's format string against the decrypted firmware image.
 

@@ -3,44 +3,48 @@
 #
 #   ./install.sh                 build everything from source and install it on the connected iPod nano
 #   ./install.sh --build-only    build only; touch nothing on the iPod (a good first run)
-#   ./install.sh --restore-stock put NanoApps' own, unpatched resident back on the iPod
+#   ./install.sh --remove        remove the AirPods extension from the iPod
 #
+# It needs a NanoApps with resident extensions (sdk/hb_extension.h). NanoApps' own resident stays as it is.
 # What it does, in order:
-#   1. gets NanoApps (github.com/nfzerox/NanoApps) at the exact commit this project was made against
-#   2. applies integration/nanoapps-aap.patch, adds the resident modules (integration/*.c) and the app
-#      (app/aap_ctl) to that checkout
-#   3. builds the app and the patched resident with NanoApps' own ./start (which installs missing
-#      compilers and tools itself, the first run takes a few minutes)
-#   4. installs the resident first (the iPod restarts), then the app
+#   1. gets NanoApps (github.com/nfzerox/NanoApps), or uses the checkout given with --nanoapps
+#   2. applies integration/hb_lv_backbuf.patch (an app-side rendering option) and adds the app (app/aap_ctl)
+#      to that checkout
+#   3. builds the app with NanoApps' own ./start (which installs missing compilers and tools itself, the
+#      first run takes a few minutes), and the AirPods extension (extension/) with ./start extension build
+#   4. installs the extension to /Library/Extensions/airpods.hbapp with ./start extension install (which also
+#      deletes NanoApps' guard file /Library/Extensions/starting; the iPod restarts), then the app
 #
 # Options:
-#   --nanoapps DIR   use DIR for the NanoApps checkout (default: ./.nanoapps, created if missing)
+#   --nanoapps DIR   use DIR for the NanoApps checkout (default: ./.nanoapps, cloned if missing)
 #   --no-apple-art   build without Apple's AirPods pictures and icon art (the page draws generic stand-ins)
 #   --yes            do not ask before writing to the iPod
 #   -h, --help       this text
 set -euo pipefail
 
 NANOAPPS_REPO="https://github.com/nfzerox/NanoApps.git"
-NANOAPPS_COMMIT="40e92c82b8c5cce11e6c1db3032e673aac139990"    # NanoApps 1.1.4; what integration/nanoapps-aap.patch applies to
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$HERE/.nanoapps"
 BUILD_ONLY=0
 ASSUME_YES=0
-RESTORE=0
+REMOVE=0
 
 say()  { printf '\033[1m==> %s\033[0m\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
 die()  { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required but not installed"; }
 
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --nanoapps)      [ $# -ge 2 ] || die "--nanoapps needs a directory"; WORK="$2"; shift 2 ;;
         --build-only)    BUILD_ONLY=1; shift ;;
-        --restore-stock) RESTORE=1; shift ;;
+        --remove)        REMOVE=1; shift ;;
+        --restore-stock) die "--restore-stock is gone: this version does not replace NanoApps' resident.
+       An iPod set up by an older version runs a patched resident; installing NanoApps (one with resident
+       extensions) replaces it." ;;
         --no-apple-art)  export APPLE_ART=0; shift ;;
         --yes|-y)        ASSUME_YES=1; shift ;;
         -h|--help)       usage; exit 0 ;;
@@ -57,49 +61,47 @@ case "$(uname -s)" in
     *) die "NanoApps' installer runs on macOS and Linux only" ;;
 esac
 
-# --- a NanoApps checkout at the pinned commit -----------------------------------------------------------
+# --- a NanoApps checkout with resident extensions --------------------------------------------------------
 checkout() {   # checkout DIR
     local dir="$1"
+    case "$dir" in
+        *[[:space:]]*) die "the NanoApps checkout path '$dir' contains a space.
+       NanoApps' makefiles cannot build from such a path: use --nanoapps with a path that has no spaces." ;;
+    esac
     if [ ! -e "$dir" ]; then
         say "Cloning NanoApps into $dir"
         git clone --quiet "$NANOAPPS_REPO" "$dir"
-        git -C "$dir" checkout --quiet "$NANOAPPS_COMMIT"
     fi
     [ -d "$dir/.git" ] || die "$dir exists but is not a git checkout of NanoApps"
-    local head; head="$(git -C "$dir" rev-parse HEAD)"
-    if [ "$head" != "$NANOAPPS_COMMIT" ]; then
-        die "$dir is at ${head:0:12}, but this release is made for NanoApps ${NANOAPPS_COMMIT:0:12}.
-       Check it out (git -C $dir checkout $NANOAPPS_COMMIT) or point --nanoapps at a fresh directory."
+    if [ ! -f "$dir/sdk/hb_extension.h" ]; then
+        die "$dir is a NanoApps without resident extensions (it has no sdk/hb_extension.h).
+       This version of the AirPods app runs as a resident extension and needs a NanoApps that loads them.
+       Update the checkout (git -C $dir pull), or point --nanoapps at one that has sdk/hb_extension.h.
+       A .nanoapps made by an older version of this installer carries its patch: delete it and run again."
+    fi
+    # The extension is built, installed and removed with NanoApps' own `./start extension` command (which
+    # also builds EXTENSION := 1 images); ask the checkout's start for it rather than guess from its files.
+    if ! (cd "$dir" && ./start extension --help >/dev/null 2>&1); then
+        die "$dir has sdk/hb_extension.h but its ./start has no 'extension' command.
+       Update the checkout (git -C $dir pull) to a NanoApps that can build and install extensions."
     fi
 }
 
-patch_file="$HERE/integration/nanoapps-aap.patch"
+patch_file="$HERE/integration/hb_lv_backbuf.patch"
 
 patched() { git -C "$1" apply --reverse --check "$patch_file" >/dev/null 2>&1; }
-patch_paths() { sed -n 's#^+++ b/##p' "$patch_file"; }      # the files the patch changes
 
-overlay() {    # overlay DIR: patch + new files + the app
+overlay() {    # overlay DIR: the app-side patch + the app
     local dir="$1"
     if patched "$dir"; then
-        note "NanoApps patch already applied"
+        note "app-side patch already applied"
     elif git -C "$dir" apply --check "$patch_file" 2>/dev/null; then
         git -C "$dir" apply "$patch_file"
-        note "applied integration/nanoapps-aap.patch"
-    elif [ "$dir" = "$HERE/.nanoapps" ]; then
-        # our own checkout, patched by an older release: put the files the patch touches back, then apply it again
-        note "updating the patch (an older version of it was applied)"
-        git -C "$dir" checkout --quiet -- $(patch_paths)
-        git -C "$dir" apply --check "$patch_file" 2>/dev/null || die "integration/nanoapps-aap.patch does not apply to $dir; delete it and run again"
-        git -C "$dir" apply "$patch_file"
+        note "applied integration/hb_lv_backbuf.patch"
     else
-        die "integration/nanoapps-aap.patch does not apply to $dir (files already edited by hand?).
+        die "integration/hb_lv_backbuf.patch does not apply to $dir (sdk/hb_lv_surface.c edited?).
        Use a clean checkout: --nanoapps <new directory>"
     fi
-    for f in aap_le.c aap_transport.c aes128.c aes128.h btlog.c did_spoof.c; do
-        cp "$HERE/integration/$f" "$dir/system/silver_resident/$f"
-    done
-    cp "$HERE/integration/hb_aap_shared.h" "$dir/sdk/hb_aap_shared.h"
-    note "copied the resident modules"
     mkdir -p "$dir/apps/aap_ctl"
     if command -v rsync >/dev/null 2>&1; then
         rsync -a --delete --exclude build "$HERE/app/aap_ctl/" "$dir/apps/aap_ctl/"
@@ -107,9 +109,12 @@ overlay() {    # overlay DIR: patch + new files + the app
         rm -rf "$dir/apps/aap_ctl"; mkdir -p "$dir/apps/aap_ctl"
         (cd "$HERE/app/aap_ctl" && tar cf - .) | (cd "$dir/apps/aap_ctl" && tar xf -)
     fi
+    # The app and the extension share one state layout (magic, ABI, size): the app gets the same header.
+    cp "$HERE/extension/hb_aap_shared.h" "$dir/apps/aap_ctl/hb_aap_shared.h"
     if [ "${APPLE_ART:-1}" = 0 ]; then rm -f "$dir/apps/aap_ctl/icon_art.png"; note "left out Apple's artwork (--no-apple-art)"; fi
     note "copied the app (apps/aap_ctl)"
 }
+
 
 confirm() {    # confirm "what is about to happen"
     [ "$ASSUME_YES" = 1 ] && return 0
@@ -118,38 +123,36 @@ confirm() {    # confirm "what is about to happen"
     case "$ans" in y|Y|yes|YES) return 0 ;; *) echo "Cancelled. Nothing was written to the iPod."; exit 1 ;; esac
 }
 
-# --- restore the stock resident -------------------------------------------------------------------------
-if [ "$RESTORE" = 1 ]; then
-    STOCK="${WORK}-stock"
-    say "Preparing an unpatched NanoApps checkout in $STOCK"
-    checkout "$STOCK"
-    patched "$STOCK" && die "$STOCK has the AirPods patch applied; use a clean directory"
-    confirm "This replaces the resident on the connected iPod nano with NanoApps' own, and restarts the iPod.
-The AirPods app will then show 'Resident update needed' until you install it again; delete
-Apps/AirPods.nanoapp from the iPod's disk to remove it."
-    say "Installing the stock resident"
-    (cd "$STOCK" && ./start install --resident-only)
-    say "Done. The iPod runs NanoApps' own resident again."
+# --- remove ------------------------------------------------------------------------------------------------
+if [ "$REMOVE" = 1 ]; then
+    checkout "$WORK"
+    confirm "This removes /Library/Extensions/airpods.hbapp (and NanoApps' guard file /Library/Extensions/starting,
+if a failed start left one) from the connected iPod nano and restarts it.
+The AirPods app then shows 'Update Needed'; delete Apps/AirPods.nanoapp from the iPod's disk to remove it too."
+    say "Removing the AirPods extension"
+    (cd "$WORK" && ./start extension remove airpods)
+    say "Done. NanoApps runs without the AirPods extension."
     exit 0
 fi
 
 # --- build ------------------------------------------------------------------------------------------------
 checkout "$WORK"
-say "Adding the AirPods changes to $WORK"
+WORK="$(cd "$WORK" && pwd)"
+say "Adding the AirPods app to $WORK"
 overlay "$WORK"
 
 say "Building the app"
 (cd "$WORK" && ./start build aap_ctl)
-say "Building the resident"
-make -s -C "$WORK/system/silver_resident"
+say "Building the extension"
+(cd "$WORK" && ./start extension build "$HERE/extension")
 
 app_bin="$WORK/apps/aap_ctl/build/aap_ctl.hbapp"
-res_bin="$WORK/system/silver_resident/build/silver_resident.hbapp"
+ext_bin="$HERE/extension/build/Extensions/airpods.hbapp"
 [ -f "$app_bin" ] || die "the app did not build ($app_bin missing)"
-[ -f "$res_bin" ] || die "the resident did not build ($res_bin missing)"
+[ -f "$ext_bin" ] || die "the extension did not build ($ext_bin missing)"
 sum() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -c1-16; else sha256sum "$1" | cut -c1-16; fi; }
-note "app      $(wc -c < "$app_bin" | tr -d ' ') bytes  sha256 $(sum "$app_bin")...  $app_bin"
-note "resident $(wc -c < "$res_bin" | tr -d ' ') bytes  sha256 $(sum "$res_bin")...  $res_bin"
+note "app       $(wc -c < "$app_bin" | tr -d ' ') bytes  sha256 $(sum "$app_bin")...  $app_bin"
+note "extension $(wc -c < "$ext_bin" | tr -d ' ') bytes  sha256 $(sum "$ext_bin")...  $ext_bin"
 
 if [ "$BUILD_ONLY" = 1 ]; then
     say "Build finished. Nothing was written to the iPod."
@@ -157,12 +160,12 @@ if [ "$BUILD_ONLY" = 1 ]; then
 fi
 
 # --- install ----------------------------------------------------------------------------------------------
-confirm "This writes to the connected iPod nano 7G: it replaces NanoApps' resident with the patched one,
-installs the AirPods app, and restarts the iPod (twice). NanoApps keeps a backup of what it replaces in
-$WORK/build/install-backups. Keep the iPod connected until both steps are done."
+confirm "This writes to the connected iPod nano 7G: it installs the AirPods extension to /Library/Extensions,
+installs the AirPods app, and restarts the iPod (up to twice). NanoApps' own resident is not changed.
+Keep the iPod connected until both steps are done."
 
-say "Installing the patched resident (the iPod restarts)"
-(cd "$WORK" && ./start install --resident-only)
+say "Installing the AirPods extension (the iPod restarts)"
+(cd "$WORK" && ./start extension install "$ext_bin")
 
 say "Installing the AirPods app"
 sleep 8        # the iPod has to come back from its restart and show up on USB again
@@ -172,7 +175,7 @@ for attempt in 1 2 3 4 5 6; do
     note "attempt $attempt failed (the iPod may still be restarting); waiting..."
     sleep 6
 done
-[ "$ok" = 1 ] || die "the app did not install. The resident is already updated; run ./install.sh again."
+[ "$ok" = 1 ] || die "the app did not install. The extension is already installed; run ./install.sh again."
 
 say "Done."
 note "On the iPod: pair your AirPods in Settings if you have not, connect them, then open the AirPods app."

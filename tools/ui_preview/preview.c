@@ -137,6 +137,8 @@ static void scenario(int n)
     case 6:   /* A2DP is up, the AAP session is not yet: "Connecting..." */
         st.link_avdtp = 2;
         break;
+    case 13:  /* no AirPods extension (the app gets no state): "Update Needed" */
+        break;
     case 5:   /* BLE advertisement only, no link: still the empty state */
         st.le_model = 0x2420; st.le_l = 80; st.le_r = 90; st.le_c = 60; st.le_flags = LE_LID_OPEN | LE_CHG_L;
         st.le_seen_ms = 89000; st.le_case_ms = 89000;
@@ -160,7 +162,7 @@ int main(int argc, char **argv)
     static const aap_ui_ops_t ops = { 0 };
     aap_ui_build(lv_screen_active(), g_w, g_h, &ops);
     if (sc == 7) aap_ui_preview_notice(host_ms() + 3000);
-    aap_ui_update(&st, host_ms());
+    aap_ui_update(sc == 13 ? NULL : &st, host_ms());
 #ifdef AAP_UI_BENCH
     if (getenv("BENCH")) {                    /* run the on-device benchmark logic on the desktop (relative costs only) */
         extern int aap_ui_bench_step(uint32_t (*us)(void), void (*log)(const char *, uint32_t, uint32_t));
