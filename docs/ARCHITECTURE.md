@@ -75,7 +75,8 @@ device while connected is not seen until the next connect.
 
 These come from the failures that preceded this design (the history is in [research/](research/)):
 
-1. Never write outside memory you own; state is published through `hb_shared` behind a magic guard.
+1. Never write outside memory you own; the extension's entry hands its state to the resident, and the app finds it
+   with `hb_extension_find` and checks its magic, ABI and size before reading it.
 2. Patches are applied only after the surrounding stock bytes match, and otherwise leave everything alone
    (`btlog.c` is a single aligned store into a vtable data slot).
 3. Control frames are exactly 11 bytes; an extra byte desynchronises the next frame.

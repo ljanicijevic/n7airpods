@@ -102,7 +102,8 @@ resident loads. **`install.sh` is the tested way to install.**
 - **Remove the extension**: `./install.sh --remove` (NanoApps removes `/Library/Extensions/airpods.hbapp` and
   restarts the iPod). The AirPods app then shows **Update Needed** until you install it again.
 - **Remove the app**: delete `Apps/AirPods.nanoapp` from the iPod's disk.
-- NanoApps can also skip every extension for a while: see its README for `/Library/Extensions/disabled`.
+- NanoApps can also skip every extension for a while: while a file named `disabled` exists in
+  `/Library/Extensions/` on the iPod, its resident loads none of them.
 
 ## Using it
 
@@ -123,7 +124,7 @@ Unplug, and they reconnect.
 |---|---|
 | "Connect Your AirPods" although they are connected | The page needs the normal audio link first. Check Bluetooth settings, put the AirPods in and reconnect, then tap **Try Again**. |
 | "Connecting..." does not go away | Tap **Try Again**. After three failed attempts the extension waits until the link changes or you retry. Taking the AirPods out and in again, or reconnecting, restarts it. |
-| "Update Needed" | The app is installed but the AirPods extension is not running: the NanoApps on the iPod has no resident extensions, the extension is not installed, or it is from another version. Run `./install.sh` again. If it still shows, NanoApps may have skipped extensions after a failed start (`/Library/Extensions/starting` on the iPod, see NanoApps' README). |
+| "Update Needed" | The AirPods extension is not running. If the NanoApps on the iPod is older than resident extensions (every iPod set up with 0.1.x is), update NanoApps first, then run `./install.sh`. Otherwise the extension is missing or from another version: run `./install.sh` again. If it still shows, NanoApps skips all extensions while `/Library/Extensions/disabled` exists, and after a start that did not finish (it leaves `/Library/Extensions/starting` behind; delete that file once the cause is fixed). |
 | A switch snaps back with "Could not reach the AirPods" | The change could not be sent. Wait for the connection and try again. |
 | The switches do not reflect a change you made on your iPhone | The AirPods only announce their settings when they connect; nothing tells the nano about later changes. Reconnect to refresh. |
 | Case battery is dimmed or shows "-" | The case only advertises while its lid is open or it is charging; the page keeps the last level it saw. |

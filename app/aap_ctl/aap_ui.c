@@ -596,8 +596,7 @@ static void apply(const view_t *v)
         int connecting = v->state == 1, missing = v->state == 3;
         set_text(U.e_title, missing ? "Update Needed" : connecting ? "Connecting..." : "Connect Your\nAirPods");
         set_yy(U.e_body, missing || connecting ? 196 : 222);
-        set_text(U.e_body, missing ? "This app needs a NanoApps with resident extensions and the AirPods extension. "
-                                     "Run ./install.sh again."
+        set_text(U.e_body, missing ? "Update NanoApps to a version with resident extensions, then install the AirPods extension."
                           : connecting ? "Setting up the link to your AirPods."
                           : "Pair or connect your AirPods in Settings > Bluetooth. Their battery and controls appear here.");
         set_hidden(U.e_btn, missing);                                     /* nothing to retry without the extension */
