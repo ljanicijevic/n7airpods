@@ -94,10 +94,15 @@ so it is **off** unless `/Apps/Data/did.on` exists.
 ## Changes to NanoApps
 
 The Bluetooth side needs no change to NanoApps: it is a resident extension (`sdk/hb_extension.h` in NanoApps).
-`extension/airpods.c` is its entry. The resident calls it once per boot, after its own firmware fixes; it sets up
-the transport state, installs the flight recorder and the Device-ID hook, and returns a descriptor with the id
-`'AAP2'`, a `poll` the resident calls at the top of every Home dispatch, and the state the app finds with
-`hb_extension_find`. The extension links the few SDK files it uses itself (`extension/Makefile`).
+`extension/airpods.c` is its entry. The resident calls it once per boot, in its first Home dispatch and after its
+own firmware fixes; it sets up the transport state, installs the flight recorder and the Device-ID hook, and returns
+a descriptor with the id `'AAP2'`, a `poll` the resident calls on every Home dispatch after its own Bluetooth upkeep,
+and the state the app finds with `hb_extension_find`. The extension links the few SDK files it uses itself
+(`extension/Makefile`).
+
+NanoApps has no hook chaining: an extension may only patch firmware functions the resident left stock. The six
+places the extension hooks are listed in [extension/README.md](../extension/README.md#what-it-changes-in-firmware);
+NanoApps' resident patches none of them.
 
 The app needs one change, kept as `integration/hb_lv_backbuf.patch`:
 

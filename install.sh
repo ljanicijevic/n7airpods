@@ -12,8 +12,8 @@
 #      to that checkout
 #   3. builds the app with NanoApps' own ./start (which installs missing compilers and tools itself, the
 #      first run takes a few minutes), and the AirPods extension (extension/) with ./start extension build
-#   4. installs the extension to /Library/Extensions/airpods.hbapp with ./start extension install (the iPod
-#      restarts), then the app
+#   4. installs the extension to /Library/Extensions/airpods.hbapp with ./start extension install (which also
+#      deletes NanoApps' guard file /Library/Extensions/starting; the iPod restarts), then the app
 #
 # Options:
 #   --nanoapps DIR   use DIR for the NanoApps checkout (default: ./.nanoapps, cloned if missing)
@@ -126,7 +126,8 @@ confirm() {    # confirm "what is about to happen"
 # --- remove ------------------------------------------------------------------------------------------------
 if [ "$REMOVE" = 1 ]; then
     checkout "$WORK"
-    confirm "This removes /Library/Extensions/airpods.hbapp from the connected iPod nano and restarts it.
+    confirm "This removes /Library/Extensions/airpods.hbapp (and NanoApps' guard file /Library/Extensions/starting,
+if a failed start left one) from the connected iPod nano and restarts it.
 The AirPods app then shows 'Update Needed'; delete Apps/AirPods.nanoapp from the iPod's disk to remove it too."
     say "Removing the AirPods extension"
     (cd "$WORK" && ./start extension remove airpods)

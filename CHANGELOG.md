@@ -11,6 +11,10 @@
   the extension it shows **Update Needed**.
 - `install.sh` builds the extension and the app and installs both; `--remove` removes the extension.
   `--restore-stock` is gone.
+- NanoApps loads the extension in the resident's first Home dispatch, where the patched resident installed the
+  flight recorder and the Device-ID hook; the AAP state, which it set up at its own start, is now set up there too.
+  The six firmware places the extension hooks are listed in `extension/README.md`; NanoApps' resident patches
+  none of them.
 - The flight recorder's block address still goes in the boot report, so `tools/btlog.py` works as before.
 - Built and unit-tested; not yet run on a device.
 
