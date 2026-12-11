@@ -31,7 +31,7 @@
 #include "hb_sdk.h"
 #include "hb_heap.h"
 #include "hb_silver_uitask.h"
-#include "compat_fixes.h"
+#include "airpods.h"
 #include <string.h>
 
 /* LE advertisement tap. The stack's LE central calls one handler per received advertisement:

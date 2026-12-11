@@ -4,9 +4,10 @@
  * The page itself is aap_ui.c (pure presentation, also rendered on a desktop for design review);
  * what the AirPods can do per model is aap_models.c. This file is only the glue:
  *
- *   - The resident owns the Bluetooth side: the AAP channel (its L2CAP control block stores pointers to
- *     the receive callback, and app images are unloaded with their heap arena), the LE listener and the
- *     scan. Opening the channel from an app killed the device twice; the resident's dispatch hook is safe.
+ *   - The resident owns the Bluetooth side, through the AirPods resident extension (extension/): the AAP
+ *     channel (its L2CAP control block stores pointers to the receive callback, and app images are
+ *     unloaded with their heap arena), the LE listener and the scan. Opening the channel from an app
+ *     killed the device twice; the resident's dispatch hook is safe.
  *   - So the app only *reads* hb_aap_state_t and *records intent* in it (a tap never touches Bluetooth):
  *     req_mode, req_ctl, want_open. The resident acts on them in its poll.
  *   - A tap is not an acknowledgement: the page shows what the AirPods report back (mode_seen, ctl_val).
@@ -14,16 +15,17 @@
 #include "hb_sdk.h"
 #include "hb_prefs.h"
 #include "hb_shared.h"
+#include "hb_extension.h"
 #include "hb_aap_shared.h"
 #include "lvgl/lvgl.h"
 #include "aap_ui.h"
 
-/* ---- resident-owned transport state ---- */
+/* ---- the extension's transport state ---- */
+/* NULL (the page then says an update is needed) when the resident has no extensions or the AirPods
+ * extension is not installed, failed to load, or is a different version. */
 static hb_aap_state_t *transport(void)
 {
-    if (!hb_shared || hb_shared->magic != HB_SHARED_MAGIC) return 0;
-    if (hb_shared->aap_magic != HB_AAP_SHARED_MAGIC) return 0;
-    hb_aap_state_t *s = (hb_aap_state_t *)hb_shared->aap_state;
+    hb_aap_state_t *s = (hb_aap_state_t *)hb_extension_find(HB_EXTENSION_ID('A', 'A', 'P', '2'));
     if (!s || s->magic != HB_AAP_SHARED_MAGIC || s->abi != HB_AAP_SHARED_ABI ||
         s->size != sizeof(hb_aap_state_t))
         return 0;

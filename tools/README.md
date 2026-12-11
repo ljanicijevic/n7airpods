@@ -10,7 +10,7 @@ Helpers for working on the app. None are needed to install it.
 | `make_icons.py` | draws the four noise-control icons (head, shoulders and a halo) at 16x and writes `app/aap_ctl/aap_icons.c` | Pillow |
 | `make_fonts.sh` | regenerates the three Inter fonts (`aap_font_*.c`) | node/npm, network |
 | `make_art.py`, `make_icon.py` | build the AirPods pictures and the home-screen icon art from a folder of AirPods renders | Pillow, your own renders, see [../docs/ASSETS.md](../docs/ASSETS.md) |
-| `host_shim/` | a tiny `hb_sdk.h` and the test key so `integration/aap_le.c` compiles on the desktop | |
+| `host_shim/` | a tiny `hb_sdk.h` and the test key so `extension/aap_le.c` compiles on the desktop | |
 
 ## UI preview
 
